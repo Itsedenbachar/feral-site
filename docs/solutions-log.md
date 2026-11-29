@@ -74,3 +74,19 @@
 **Fix:** if the current entry was created by `openProject` (`history.state.projectSlug`), call `history.back()` and let the existing `popstate` handler close it; otherwise (arrived on a direct project link) `replaceState('/')`.
 **Verified:** two open/close rounds leave history length unchanged; Forward reopens, Back closes; direct link + Escape lands on `/` with no extra entry.
 **Note:** the ✕ / control bar cut off in short wide windows was NOT fixed here. Uncommitted lightbox edits from another session already cap the player by height (`calc(84vh * var(--fp-ar))`), measured ✕ at 60px from top in a 1280x597 window. It goes live when those edits ship.
+
+---
+
+## 2026-11-29 — First-load weight and repeat-visit caching
+
+**Problems**
+1. Every visitor downloaded a 5.2 MB Young Nights still that no live code shows
+2. Hashed files under `/assets` were served with `max-age=0, must-revalidate`, so repeat visits re-checked every script and stylesheet
+
+**Root causes**
+1. Leftover `<link rel="preload" as="image">` in `index.html` from the old design (only `Portfolio.jsx`, which is not imported anywhere, uses that image)
+2. `vercel.json` had no caching rule; Vercel's default for static files is revalidate-every-time
+
+**Fixes**
+- `index.html`: removed the preload line
+- `vercel.json`: `Cache-Control: public, max-age=31536000, immutable` on `/assets/(.*)` only. Safe because Vite puts a content hash in every filename there, so a new build means new filenames. `index.html`, `/favicon.svg` and `/young-nights-bts/*` are deliberately NOT covered: their names never change, so caching them for a year would pin old versions
