@@ -64,3 +64,13 @@
 **Verified locally (measured, not screenshots):** idle fade on/off, reappear on move, on pause and on leaving the player; ring resets after ✕ without moving; ring grows on filter words; native cursor at 700px wide and custom cursor back at 1400px.
 **Not verified:** fullscreen pointer, needs a real click in a real browser.
 **Build note:** the CSS minifier folds the `:-webkit-full-screen` rules into `:fullscreen` (wrapped in `:is()` / `:-webkit-any()`), so the shipped file only has the standard form. Fine for Safari 16.4+; older Safari keeps the invisible pointer in fullscreen.
+
+---
+
+## 2026-11-29 — Browser Back reopened a closed video
+
+**Problem:** open a project, close it, press Back: the same video popped open again. Every open/close added two history entries.
+**Root cause:** `closeProject` in `FullscreenPortfolio.jsx` did `pushState('/')` on top of the project entry instead of leaving it.
+**Fix:** if the current entry was created by `openProject` (`history.state.projectSlug`), call `history.back()` and let the existing `popstate` handler close it; otherwise (arrived on a direct project link) `replaceState('/')`.
+**Verified:** two open/close rounds leave history length unchanged; Forward reopens, Back closes; direct link + Escape lands on `/` with no extra entry.
+**Note:** the ✕ / control bar cut off in short wide windows was NOT fixed here. Uncommitted lightbox edits from another session already cap the player by height (`calc(84vh * var(--fp-ar))`), measured ✕ at 60px from top in a 1280x597 window. It goes live when those edits ship.

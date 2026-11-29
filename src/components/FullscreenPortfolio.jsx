@@ -205,8 +205,12 @@ export default function FullscreenPortfolio() {
   const closeProject = () => {
     setLightboxProject(null);
     setGalleryProject(null);
-    if (window.location.pathname !== '/') {
-      window.history.pushState({}, '', '/');
+    // Opened from the list: step back to the entry we came from, so Back never reopens it.
+    // Arrived on a direct project link: there is nothing to step back to, so swap the address in place.
+    if (window.history.state?.projectSlug) {
+      window.history.back();
+    } else if (window.location.pathname !== '/') {
+      window.history.replaceState({}, '', '/');
     }
   };
 
