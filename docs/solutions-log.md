@@ -56,10 +56,11 @@
 5. `requestFullscreen()` is called on `.vl-player-wrap`; the cursor elements live outside it and are not drawn in fullscreen
 
 **Fixes**
-- `VideoPlayer.jsx`: timer reads `video.paused` directly; new `idle` state toggles `body.cursor-idle` after 2.5s of stillness on a playing video; `onPlay` starts the timer; leaving the player clears idle so the cursor is never hidden outside the video
+- `VideoPlayer.jsx`: timer reads `video.paused` directly; new `idle` state toggles `body.cursor-idle` after 2.5s of stillness on a playing video; `onPlay` starts the timer; the cursor only goes idle if the pointer is resting on the player (`:hover` check inside the timer), and leaving the player clears idle. First version set idle on any play, which hid the cursor when Space started playback with the pointer outside the player
 - `CustomCursor.jsx`: `body.cursor-idle` fades dot + ring; dead stale check removed; a single `mouseover` handler toggles `hovering` from the current target (Chrome fires `mouseover` on whatever is under the pointer after a removal, which clears the stuck ring); added `[role="button"]`; removed the `innerWidth <= 768` early return (CSS already hides the cursor there)
 - `index.css`: `@media (max-width: 768px) { * { cursor: auto !important } }`
 - `VideoPlayer.css`: native arrow inside `:fullscreen` / `:-webkit-full-screen`, hidden again under `body.cursor-idle`. The two prefixes must stay in separate rules: one unknown selector in a list drops the whole rule
 
 **Verified locally (measured, not screenshots):** idle fade on/off, reappear on move, on pause and on leaving the player; ring resets after ✕ without moving; ring grows on filter words; native cursor at 700px wide and custom cursor back at 1400px.
 **Not verified:** fullscreen pointer, needs a real click in a real browser.
+**Build note:** the CSS minifier folds the `:-webkit-full-screen` rules into `:fullscreen` (wrapped in `:is()` / `:-webkit-any()`), so the shipped file only has the standard form. Fine for Safari 16.4+; older Safari keeps the invisible pointer in fullscreen.

@@ -117,7 +117,10 @@ export default function VideoPlayer({ src, poster }) {
     clearTimeout(hideTimer.current);
     hideTimer.current = setTimeout(() => {
       const v = videoRef.current;
-      if (v && !v.paused && !v.ended) { setShowControls(false); setIdle(true); }
+      if (!v || v.paused || v.ended) return;
+      setShowControls(false);
+      // Only hide the cursor if it is actually resting on the player
+      if (v.closest('.vl-player-wrap')?.matches(':hover')) setIdle(true);
     }, 2500);
   };
 
