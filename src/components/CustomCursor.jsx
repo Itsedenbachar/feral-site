@@ -5,16 +5,9 @@ export default function CustomCursor() {
   const ringRef = useRef(null);
 
   useEffect(() => {
-    if (window.innerWidth <= 768) return;
-
-    let mouseX = 0, mouseY = 0;
-    let lastMoveTime = Date.now();
-    let currentOpacity = 1;
-
     const onMove = (e) => {
-      mouseX = e.clientX;
-      mouseY = e.clientY;
-      lastMoveTime = Date.now();
+      const mouseX = e.clientX;
+      const mouseY = e.clientY;
       if (dotRef.current) {
         dotRef.current.style.opacity = '1';
         dotRef.current.style.transform = `translate(${mouseX - 3}px, ${mouseY - 3}px)`;
@@ -22,14 +15,6 @@ export default function CustomCursor() {
       if (ringRef.current) {
         ringRef.current.style.opacity = '1';
         ringRef.current.style.transform = `translate(${mouseX - 16}px, ${mouseY - 16}px)`;
-        const modalOpen = document.body.classList.contains('modal-open');
-        const stale = modalOpen && (Date.now() - lastMoveTime > 150);
-        const targetOpacity = stale ? 0 : 1;
-        if (targetOpacity !== currentOpacity) {
-          ringRef.current.style.opacity = String(targetOpacity);
-          if (dotRef.current) dotRef.current.style.opacity = String(targetOpacity);
-          currentOpacity = targetOpacity;
-        }
       }
     };
 
@@ -42,21 +27,12 @@ export default function CustomCursor() {
       ringRef.current?.classList.remove('clicking');
     };
 
-    const onEnterLink = () => ringRef.current?.classList.add('hovering');
-    const onLeaveLink = () => ringRef.current?.classList.remove('hovering');
-
+    // Decide big/small from whatever the pointer is over right now. This also runs when
+    // the thing under the pointer disappears (e.g. the close button), so the ring can't stick.
+    const HOVER_TARGETS = 'a, button, [role="button"], [data-cursor-hover]';
     const onOver = (e) => {
-      if (e.target.closest && e.target.closest('a, button, [data-cursor-hover]')) {
-        onEnterLink();
-      }
-    };
-    const onOut = (e) => {
-      const from = e.target.closest && e.target.closest('a, button, [data-cursor-hover]');
-      if (!from) return;
-      const to = e.relatedTarget && e.relatedTarget.closest
-        ? e.relatedTarget.closest('a, button, [data-cursor-hover]')
-        : null;
-      if (to !== from) onLeaveLink();
+      const interactive = !!(e.target.closest && e.target.closest(HOVER_TARGETS));
+      ringRef.current?.classList.toggle('hovering', interactive);
     };
 
     const onLeave = () => {
@@ -76,7 +52,6 @@ export default function CustomCursor() {
     document.addEventListener('mousedown', onDown);
     document.addEventListener('mouseup', onUp);
     document.addEventListener('mouseover', onOver);
-    document.addEventListener('mouseout', onOut);
     document.addEventListener('mouseleave', onLeave);
     document.addEventListener('contextmenu', onContextMenu);
     document.addEventListener('selectstart', onSelectStart);
@@ -86,7 +61,6 @@ export default function CustomCursor() {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('mouseup', onUp);
       document.removeEventListener('mouseover', onOver);
-      document.removeEventListener('mouseout', onOut);
       document.removeEventListener('mouseleave', onLeave);
       document.removeEventListener('contextmenu', onContextMenu);
       document.removeEventListener('selectstart', onSelectStart);
@@ -127,6 +101,15 @@ export default function CustomCursor() {
           margin-left: -8px; margin-top: -8px;
         }
         .cursor-ring.clicking { scale: 0.75; }
+        /* Set by the video player after the mouse rests on a playing video */
+        body.cursor-idle .cursor-dot {
+          opacity: 0 !important;
+          transition: opacity 250ms ease;
+        }
+        body.cursor-idle .cursor-ring {
+          opacity: 0 !important;
+          transition: opacity 250ms ease, width 0.2s ease, height 0.2s ease;
+        }
         @media (max-width: 768px) {
           .cursor-dot, .cursor-ring { display: none; }
         }

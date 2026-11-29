@@ -39,6 +39,7 @@ button { cursor: none; }
 ::-webkit-scrollbar-track { background: var(--black); }
 ::-webkit-scrollbar-thumb { background: var(--dark-grey); border-radius: 2px; }
 
+/* The custom cursor is hidden at this width, so give back the normal pointer everywhere */
 @media (max-width: 768px) {
-  body { cursor: auto; }
+  * { cursor: auto !important; }
 }

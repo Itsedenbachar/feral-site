@@ -36,3 +36,30 @@
 
 **Build check**
 `npm run build` — 238.13 kB bundle, 515ms.
+
+---
+
+## 2026-11-29 — Cursor bugs around the video player
+
+**Problems (all seen on the live site before the fix, except fullscreen)**
+1. Cursor ring/dot and the player control bar never faded while a video played with the mouse resting on it
+2. Ring stayed enlarged after closing a video with the ✕
+3. No pointer at all in a desktop window 768px wide or narrower (custom cursor hidden, native arrow hidden too)
+4. Ring did not grow over the filter words / About (they are `div[role="button"]`)
+5. Fullscreen video had no pointer (reasoned from code; automated browsers cannot enter fullscreen)
+
+**Root causes**
+1. `VideoPlayer.jsx` `revealControls` timer closed over an outdated `playing` value, so a timer set before pressing play never hid anything. The cursor "stale" check in `CustomCursor.jsx` compared against a timestamp set two lines earlier in the same handler, so it could never be true
+2. Hover state was added on `mouseover` and removed on `mouseout`. A removed element never fires `mouseout`
+3. `* { cursor: none !important }` in `index.css` beat the mobile `body { cursor: auto }`; `CustomCursor` also bailed out permanently if the page loaded at 768px or less
+4. Hover selector was `a, button, [data-cursor-hover]` only
+5. `requestFullscreen()` is called on `.vl-player-wrap`; the cursor elements live outside it and are not drawn in fullscreen
+
+**Fixes**
+- `VideoPlayer.jsx`: timer reads `video.paused` directly; new `idle` state toggles `body.cursor-idle` after 2.5s of stillness on a playing video; `onPlay` starts the timer; leaving the player clears idle so the cursor is never hidden outside the video
+- `CustomCursor.jsx`: `body.cursor-idle` fades dot + ring; dead stale check removed; a single `mouseover` handler toggles `hovering` from the current target (Chrome fires `mouseover` on whatever is under the pointer after a removal, which clears the stuck ring); added `[role="button"]`; removed the `innerWidth <= 768` early return (CSS already hides the cursor there)
+- `index.css`: `@media (max-width: 768px) { * { cursor: auto !important } }`
+- `VideoPlayer.css`: native arrow inside `:fullscreen` / `:-webkit-full-screen`, hidden again under `body.cursor-idle`. The two prefixes must stay in separate rules: one unknown selector in a list drops the whole rule
+
+**Verified locally (measured, not screenshots):** idle fade on/off, reappear on move, on pause and on leaving the player; ring resets after ✕ without moving; ring grows on filter words; native cursor at 700px wide and custom cursor back at 1400px.
+**Not verified:** fullscreen pointer, needs a real click in a real browser.

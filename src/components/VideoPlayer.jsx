@@ -15,6 +15,7 @@ export default function VideoPlayer({ src, poster }) {
   const [duration, setDuration] = useState(0);
   const [muted] = useState(false);
   const [showControls, setShowControls] = useState(true);
+  const [idle, setIdle] = useState(false);
   const [scrub, setScrub] = useState({ visible: false, x: 0, time: 0 });
   const [levels, setLevels] = useState([]);
   const [currentLevel, setCurrentLevel] = useState(-1);
@@ -108,11 +109,31 @@ export default function VideoPlayer({ src, poster }) {
     else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
   };
 
+  // Show the controls and cursor, then hide both after 2.5s of stillness while playing.
+  // Reads the video element directly so the timer never acts on an outdated "playing" value.
   const revealControls = () => {
     setShowControls(true);
+    setIdle(false);
     clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => { if (playing) setShowControls(false); }, 2500);
+    hideTimer.current = setTimeout(() => {
+      const v = videoRef.current;
+      if (v && !v.paused && !v.ended) { setShowControls(false); setIdle(true); }
+    }, 2500);
   };
+
+  const handleMouseLeave = () => {
+    clearTimeout(hideTimer.current);
+    setIdle(false);
+    if (playing) setShowControls(false);
+  };
+
+  // Tells the custom cursor (and the normal arrow in fullscreen) to hide while watching.
+  useEffect(() => {
+    document.body.classList.toggle('cursor-idle', idle && playing);
+    return () => document.body.classList.remove('cursor-idle');
+  }, [idle, playing]);
+
+  useEffect(() => () => clearTimeout(hideTimer.current), []);
 
   const fmt = (s) => {
     if (!s || isNaN(s)) return '00:00';
@@ -124,7 +145,7 @@ export default function VideoPlayer({ src, poster }) {
       className="vl-player-wrap"
       onMouseMove={revealControls}
       onMouseEnter={revealControls}
-      onMouseLeave={() => { if (playing) setShowControls(false); }}
+      onMouseLeave={handleMouseLeave}
       onClick={togglePlay}
     >
       <video
@@ -135,7 +156,7 @@ export default function VideoPlayer({ src, poster }) {
         className="vl-video"
         onTimeUpdate={handleTimeUpdate}
         onLoadedMetadata={() => { if (videoRef.current) setDuration(videoRef.current.duration); }}
-        onPlay={() => setPlaying(true)}
+        onPlay={() => { setPlaying(true); revealControls(); }}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
       />
