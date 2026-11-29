@@ -10,11 +10,13 @@ export default function CustomCursor() {
       const mouseY = e.clientY;
       if (dotRef.current) {
         dotRef.current.style.opacity = '1';
-        dotRef.current.style.transform = `translate(${mouseX - 3}px, ${mouseY - 3}px)`;
+        // `translate`, not `transform`: the click shrink uses `scale`, which would also
+        // shrink a transform-based position and yank the cursor toward the top-left corner.
+        dotRef.current.style.translate = `${mouseX - 3}px ${mouseY - 3}px`;
       }
       if (ringRef.current) {
         ringRef.current.style.opacity = '1';
-        ringRef.current.style.transform = `translate(${mouseX - 16}px, ${mouseY - 16}px)`;
+        ringRef.current.style.translate = `${mouseX - 16}px ${mouseY - 16}px`;
       }
     };
 
@@ -79,7 +81,7 @@ export default function CustomCursor() {
           pointer-events: none;
           z-index: 99999;
           mix-blend-mode: difference;
-          will-change: transform;
+          will-change: translate;
           opacity: 0;
         }
         .cursor-ring {
@@ -91,8 +93,8 @@ export default function CustomCursor() {
           pointer-events: none;
           z-index: 99998;
           mix-blend-mode: difference;
-          will-change: transform;
-          transition: width 0.2s ease, height 0.2s ease;
+          will-change: translate;
+          transition: width 0.2s ease, height 0.2s ease, margin 0.2s ease;
           opacity: 0;
         }
         .cursor-dot.clicking { scale: 0.75; }
@@ -108,7 +110,7 @@ export default function CustomCursor() {
         }
         body.cursor-idle .cursor-ring {
           opacity: 0 !important;
-          transition: opacity 250ms ease, width 0.2s ease, height 0.2s ease;
+          transition: opacity 250ms ease, width 0.2s ease, height 0.2s ease, margin 0.2s ease;
         }
         @media (max-width: 768px) {
           .cursor-dot, .cursor-ring { display: none; }

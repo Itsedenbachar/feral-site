@@ -69,6 +69,22 @@ const FILTERS = [
   { id: 'commercial', label: 'Commercial'  },
 ];
 
+const CAT_LABEL = { films: 'Short film', music: 'Music', fashion: 'Fashion', commercial: 'Commercial' };
+
+// Display only: the title text itself (and the page address built from it) stays untouched.
+function TitleParts({ title }) {
+  const i = title.indexOf(' - ');
+  if (i === -1) return <span className="fp-t1">{title}</span>;
+  return (
+    <>
+      <span className="fp-t1">{title.slice(0, i)}</span>
+      <span className="fp-t2">{title.slice(i + 3)}</span>
+    </>
+  );
+}
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
 function getLightboxUrl(url) {
   if (!url) return null;
   if (url.includes('vimeo.com/') && !url.includes('player.vimeo')) {
@@ -83,6 +99,17 @@ function getLightboxUrl(url) {
 
 function Lightbox({ project, onClose }) {
   const [closing, setClosing] = useState(false);
+  const [aspect, setAspect] = useState(16 / 9);
+
+  useEffect(() => {
+    if (!project.thumb) return;
+    const img = new Image();
+    img.onload = () => {
+      if (img.naturalWidth && img.naturalHeight) setAspect(img.naturalWidth / img.naturalHeight);
+    };
+    img.src = project.thumb;
+    return () => { img.onload = null; };
+  }, [project.thumb]);
 
   const handleClose = () => {
     setClosing(true);
@@ -101,7 +128,7 @@ function Lightbox({ project, onClose }) {
 
   return createPortal(
     <div className={`fp-lb${closing ? ' fp-lb--closing' : ''}`} onClick={handleClose}>
-      <div className={`fp-lb__inner${project.bts?.length ? ' fp-lb__inner--with-bts' : ''}`} onClick={e => e.stopPropagation()}>
+      <div className={`fp-lb__inner${project.bts?.length ? ' fp-lb__inner--with-bts' : ''}`} style={{ '--fp-ar': aspect }} onClick={e => e.stopPropagation()}>
         <button className="fp-lb__close" onClick={handleClose}>✕</button>
         <div className="fp-lb__video-stage">
           {isHlsUrl(project.video) ? (
@@ -118,6 +145,10 @@ function Lightbox({ project, onClose }) {
             />
           )}
         </div>
+        <div className="fp-lb__cap">
+          <span className="fp-lb__cap-title"><TitleParts title={project.title} /></span>
+          {CAT_LABEL[project.cat] ? <span>{CAT_LABEL[project.cat]}</span> : null}
+        </div>
         {project.bts?.length ? (
           <section className="fp-lb__bts" aria-label={`${project.title} behind the scenes`}>
             <p className="fp-lb__bts-label">Behind the scenes</p>
@@ -132,7 +163,7 @@ function Lightbox({ project, onClose }) {
       <style>{`
         .fp-lb {
           position: fixed; inset: 0;
-          background: transparent; z-index: 9000;
+          background: rgba(0,0,0,0.86); z-index: 9000;
           display: flex; align-items: center; justify-content: center;
           overflow-y: auto; padding: 5vh 5vw;
           animation: fpLbFade 0.25s ease;
@@ -142,13 +173,21 @@ function Lightbox({ project, onClose }) {
         .fp-lb--closing { animation: fpLbFadeOut 0.5s cubic-bezier(0.4,0,0.2,1) forwards; }
         .fp-lb__inner {
           position: relative;
-          width: min(90vw, 1200px); aspect-ratio: 16/9;
-          border-radius: 8px; overflow: hidden;
-          animation: fpLbScale 0.3s cubic-bezier(0.34,1.56,0.64,1);
+          width: min(90vw, 1200px, calc(84vh * var(--fp-ar, 1.7778))); aspect-ratio: var(--fp-ar, 16/9);
+          animation: fpLbScale 0.45s cubic-bezier(0.16,1,0.3,1);
         }
         .fp-lb__inner--with-bts { aspect-ratio: auto; align-self: flex-start; margin: auto 0; }
-        .fp-lb__video-stage { width: 100%; aspect-ratio: 16/9; background: transparent; }
-        @keyframes fpLbScale { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .fp-lb__video-stage { width: 100%; aspect-ratio: var(--fp-ar, 16/9); background: transparent; border-radius: 4px; overflow: hidden; }
+        .fp-lb__cap {
+          display: flex; justify-content: space-between; align-items: baseline; gap: 24px;
+          padding: 16px 2px 0;
+          font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase;
+          color: rgba(255,255,255,0.5);
+        }
+        .fp-lb__inner:not(.fp-lb__inner--with-bts) .fp-lb__cap { position: absolute; top: 100%; left: 0; right: 0; }
+        .fp-lb__cap-title .fp-t1 { color: rgba(255,255,255,0.92); }
+        .fp-lb__cap-title .fp-t2 { margin-left: 0.9em; }
+        @keyframes fpLbScale { from { transform: scale(0.97); opacity: 0; } to { transform: scale(1); opacity: 1; } }
         .fp-lb__iframe { width: 100%; height: 100%; border: none; }
         .fp-lb__bts { padding: 56px 0 0; background: transparent; }
         .fp-lb__bts-label { margin: 0 0 16px; padding: 0 2px; color: rgba(255,255,255,0.6); font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; }
@@ -264,7 +303,28 @@ export default function FullscreenPortfolio() {
     return () => { hlsRefs.current.forEach(h => h?.destroy()); hlsRefs.current = []; };
   }, [isMobile]);
 
+  // Leave About with Escape or a click anywhere outside its photos/text (the menu handles its own clicks).
+  useEffect(() => {
+    if (activeView !== 'about') return;
+    const leave = () => setActiveView('projects');
+    const onKey = (e) => { if (e.key === 'Escape') leave(); };
+    const onClick = (e) => {
+      if (!e.target.closest('.fp')) return;
+      if (!e.target.closest('.fp__about-photos, .fp__about-body, .fp__filters')) leave();
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('click', onClick);
+    };
+  }, [activeView]);
+
   const isVisible = (p) => activeCategory === 'all' || p.cat === activeCategory;
+  let visibleCount = 0;
+  const order = PROJECTS.map(p => (isVisible(p) ? ++visibleCount : null));
+  const countFor = (id) => (id === 'all' ? PROJECTS.length : PROJECTS.filter(p => p.cat === id).length);
+  const activeProject = PROJECTS[activeIndex];
 
   const handleCategoryChange = (cat) => {
     setActiveView('projects');
@@ -388,6 +448,7 @@ export default function FullscreenPortfolio() {
             onClick={() => handleCategoryChange(f.id)}
           >
             {f.label}
+            <span className="fp__filter-count">{pad2(countFor(f.id))}</span>
           </div>
         ))}
         <div
@@ -403,13 +464,15 @@ export default function FullscreenPortfolio() {
       <div className="fp__content-wrap">
       <ul className={`fp__list${activeView === 'about' ? ' fp__list--hidden' : ''}`}>
         {PROJECTS.map((p, i) => (
-          <li key={i} className={`fp__item${i === activeIndex ? ' active' : ''}${isVisible(p) ? '' : ' fp__item--hidden'}`}>
+          <li key={i} style={{ '--i': i }} className={`fp__item${i === activeIndex ? ' active' : ''}${isVisible(p) ? '' : ' fp__item--hidden'}`}>
             <div className="fp__item-inner">
               <button
+                aria-label={p.title}
                 onMouseEnter={() => isVisible(p) && setActiveIndex(i)}
                 onClick={() => openProject(p)}
               >
-                {p.title}
+                <span className="fp__num">{order[i] ? pad2(order[i]) : ''}</span>
+                <span className="fp__t"><TitleParts title={p.title} /></span>
               </button>
             </div>
           </li>
@@ -418,9 +481,14 @@ export default function FullscreenPortfolio() {
 
       <div className={`fp__about${activeView === 'about' ? ' fp__about--visible' : ''}`}>
         <div className="fp__about-photos">
-          <img src="https://pub-3eb95e23168a47b5b5959d5248287c88.r2.dev/Screenshot%202026-04-20%20at%2021.28.11.png" alt="Eden Bachar" />
-          <div className="fp__about-divider" />
-          <img src="https://pub-3eb95e23168a47b5b5959d5248287c88.r2.dev/Screenshot%202026-04-20%20at%2021.28.27.png" alt="Yuval Aloni" />
+          <figure>
+            <img src="https://pub-3eb95e23168a47b5b5959d5248287c88.r2.dev/Screenshot%202026-04-20%20at%2021.28.11.png" alt="Eden Bachar" />
+            <figcaption>Eden Bachar</figcaption>
+          </figure>
+          <figure>
+            <img src="https://pub-3eb95e23168a47b5b5959d5248287c88.r2.dev/Screenshot%202026-04-20%20at%2021.28.27.png" alt="Yuval Aloni" />
+            <figcaption>Yuval Aloni</figcaption>
+          </figure>
         </div>
         <div className="fp__about-body">
           <p className="fp__about-bio">Eden Bachar and Yuval Aloni operate as a two-person cinematography unit. Roles shift as the work demands — what stays constant is a shared visual language and an egoless process.</p>
@@ -435,6 +503,14 @@ export default function FullscreenPortfolio() {
       </div>
       </div>
 
+      <div className={`fp__slate${activeView === 'about' || lightboxProject || galleryProject ? ' fp__slate--hidden' : ''}`} aria-hidden="true">
+        <div className="fp__slate-inner">
+          <span className="fp__slate-count">{pad2(order[activeIndex] || 1)} <i>/</i> {pad2(visibleCount)}</span>
+          <span className="fp__slate-cat">{CAT_LABEL[activeProject?.cat] || ''}</span>
+          <span className="fp__slate-hint">Click to play</span>
+        </div>
+      </div>
+
       {lightboxProject && (
         <Lightbox project={lightboxProject} onClose={closeProject} />
       )}
@@ -446,22 +522,30 @@ export default function FullscreenPortfolio() {
         .fp {
           position: relative; min-height: 100vh;
         }
-        .fp__bg { position: sticky; top: 0; height: 100vh; margin-bottom: -100vh; z-index: 0; pointer-events: none; }
+        .fp__bg { position: sticky; top: 0; height: 100vh; margin-bottom: -100vh; z-index: 0; pointer-events: none; overflow: hidden; }
         .fp__bg-layer {
           position: absolute; inset: 0;
           background-size: cover; background-position: center;
-          opacity: 0; transition: opacity 0.7s ease;
+          opacity: 0; transform: scale(1.035);
+          transition: opacity 0.9s ease, transform 2.4s cubic-bezier(0.16,1,0.3,1);
         }
-        .fp__bg-layer.active { opacity: 1; }
+        .fp__bg-layer.active { opacity: 1; transform: scale(1); }
         .fp__bg-video {
           position: absolute; inset: 0;
           width: 100%; height: 100%;
           object-fit: cover;
-          opacity: 0; transition: opacity 0.7s ease;
+          opacity: 0; transform: scale(1.035);
+          transition: opacity 0.9s ease, transform 2.4s cubic-bezier(0.16,1,0.3,1);
           pointer-events: none; z-index: 1;
         }
-        .fp__bg-video--active { opacity: 1; }
-        .fp__vignette { display: none; }
+        .fp__bg-video--active { opacity: 1; transform: scale(1); }
+        .fp__vignette {
+          position: sticky; top: 0; height: 100vh; margin-bottom: -100vh;
+          z-index: 1; pointer-events: none;
+          background:
+            linear-gradient(90deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.28) 30%, rgba(0,0,0,0) 58%),
+            linear-gradient(270deg, rgba(0,0,0,0.32) 0%, rgba(0,0,0,0) 26%);
+        }
         .fp__about-bg {
           position: sticky; top: 0; height: 100vh; margin-bottom: -100vh;
           z-index: 1; pointer-events: none;
@@ -473,6 +557,12 @@ export default function FullscreenPortfolio() {
           position: sticky; top: 0; z-index: 10;
           display: flex; justify-content: space-between; align-items: baseline;
           padding: 40px 6vw 0;
+          pointer-events: none;
+        }
+        .fp__header::before {
+          content: ''; position: absolute; left: 0; right: 0; top: 0; height: 160px;
+          background: linear-gradient(180deg, rgba(0,0,0,0.97) 0%, rgba(0,0,0,0.94) 42%, rgba(0,0,0,0.5) 72%, rgba(0,0,0,0) 100%);
+          pointer-events: none; z-index: -1;
         }
         .fp__brand {
           font-size: 13px; font-weight: 700;
@@ -488,7 +578,7 @@ export default function FullscreenPortfolio() {
           min-height: 100vh;
         }
         .fp__list {
-          list-style: none; padding: 24px 0 300px; position: relative; z-index: 3;
+          list-style: none; padding: 44px 0 300px; position: relative; z-index: 3;
           opacity: 1; transition: opacity 0.4s ease; pointer-events: auto;
         }
         .fp__item {
@@ -506,17 +596,73 @@ export default function FullscreenPortfolio() {
         }
         .fp__item button {
           background: none; border: none; outline: none;
-          display: block; width: 100%;
+          display: flex; align-items: baseline; width: 100%;
           padding: 18px 6vw;
           font-family: inherit;
           font-size: clamp(14px, 2.4vw, 37px);
-          font-weight: 400; letter-spacing: 0.03em;
+          font-weight: 400; letter-spacing: 0.02em;
           text-transform: uppercase; text-align: left;
-          color: rgba(255,255,255,0.2);
+          color: rgba(255,255,255,0.42);
+          text-shadow: 0 1px 22px rgba(0,0,0,0.35);
           cursor: none; user-select: none; -webkit-user-select: none;
-          transition: color 0.2s ease, padding-left 0.2s ease, opacity 0.35s ease;
+          transition: color 0.35s cubic-bezier(0.16,1,0.3,1), opacity 0.35s ease;
           line-height: 1.1;
           opacity: 1;
+        }
+        .fp__num {
+          flex: none; width: 46px;
+          font-size: 11px; font-weight: 600; letter-spacing: 0.14em;
+          font-variant-numeric: tabular-nums;
+          color: rgba(255,255,255,0.4);
+          transition: color 0.35s ease;
+        }
+        .fp__t {
+          display: block; min-width: 0;
+          transition: transform 0.5s cubic-bezier(0.16,1,0.3,1);
+        }
+        .fp-t1 { font-weight: 500; }
+        .fp-t2 { margin-left: 0.55em; opacity: 0.62; }
+        .fp__item.active .fp__num { color: rgba(255,255,255,0.9); }
+        .fp__item.active .fp__t { transform: translateX(12px); }
+        @keyframes fpRise { from { opacity: 0; transform: translateY(18px); } }
+        .site--loaded .fp__item button {
+          animation: fpRise 0.9s cubic-bezier(0.16,1,0.3,1) backwards;
+          animation-delay: calc(min(var(--i), 12) * 45ms + 80ms);
+        }
+        .fp__filter-count {
+          position: absolute; left: 100%; top: -3px; margin-left: 7px;
+          font-size: 9px; font-weight: 500; letter-spacing: 0.08em;
+          font-variant-numeric: tabular-nums; opacity: 0.6;
+        }
+        .fp__slate { display: none; }
+        @keyframes fpEdge {
+          entry 0% { opacity: 0; } entry 100% { opacity: 1; }
+          exit 0% { opacity: 1; } exit 100% { opacity: 0; }
+        }
+        @supports (animation-timeline: view()) {
+          /* Titles fade themselves at the top and bottom edges, so the footage stays untouched */
+          .fp__header::before { display: none; }
+          .fp__item-inner {
+            animation: fpEdge linear both;
+            animation-timeline: view(block 92px 104px);
+          }
+          .fp__slate {
+            display: block; position: sticky; bottom: 0; height: 0; z-index: 5;
+            pointer-events: none; transition: opacity 0.4s ease;
+          }
+          .fp__slate--hidden { opacity: 0; }
+          .fp__slate-inner {
+            position: absolute; left: 6vw; right: 6vw; bottom: 30px;
+            display: flex; align-items: baseline; gap: 28px;
+            font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase;
+            color: rgba(255,255,255,0.55);
+            text-shadow: 0 1px 14px rgba(0,0,0,0.45);
+            font-variant-numeric: tabular-nums;
+          }
+          .fp__slate-count { color: #fff; width: 46px; white-space: nowrap; }
+          .fp__slate-count i { font-style: normal; opacity: 0.45; margin: 0 2px; }
+          .fp__slate-cat { margin-left: 18px; }
+          .fp__slate-hint { margin-left: auto; }
         }
         .fp__item--hidden button {
           opacity: 0;
@@ -524,12 +670,11 @@ export default function FullscreenPortfolio() {
         .fp__item button:hover,
         .fp__item.active button {
           color: #fff;
-          padding-left: calc(6vw + 12px);
         }
         .fp__filters {
           position: fixed;
           top: 30vh;
-          right: calc(12vw + 20px);
+          right: 6vw;
           z-index: 10;
           display: flex;
           flex-direction: column;
@@ -541,44 +686,51 @@ export default function FullscreenPortfolio() {
           font-family: inherit;
           font-size: 12px; font-weight: 600;
           letter-spacing: 0.18em; text-transform: uppercase;
-          color: rgba(255,255,255,0.28);
+          color: rgba(255,255,255,0.5);
+          text-shadow: 0 1px 14px rgba(0,0,0,0.45);
           cursor: none; user-select: none; -webkit-user-select: none;
-          padding: 0;
+          padding: 0; position: relative;
           transition: color 0.2s ease;
         }
-        .fp__filter-btn:hover { color: rgba(255,255,255,0.7); }
+        .fp__filter-btn:hover { color: rgba(255,255,255,0.85); }
         .fp__filter-btn.active { color: #fff; }
         .fp__filter-about { margin-top: 24px; }
         .fp__list--hidden { opacity: 0; pointer-events: none; }
         .fp__about {
-          padding: 24px 6vw 300px;
-          position: absolute; top: 0; left: 0; width: 100%; z-index: 3;
-          max-width: 676px;
+          padding: 74px 0 300px 6vw;
+          position: absolute; top: 0; left: 0; z-index: 3;
+          width: calc(100% - 200px);
+          display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 400px);
+          column-gap: clamp(40px, 5vw, 80px); align-items: start;
           opacity: 0; pointer-events: none;
           transition: opacity 0.4s ease;
         }
         .fp__about--visible { opacity: 1; pointer-events: auto; }
         .fp__about-photos {
-          display: grid; grid-template-columns: 1fr 30px 1fr;
-          margin-top: 30px; margin-bottom: 36px;
+          display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
         }
+        .fp__about-photos figure { margin: 0; }
         .fp__about-photos img {
-          width: 100%; aspect-ratio: 3/4; object-fit: cover;
-          filter: grayscale(100%); border-radius: 8px;
+          display: block; width: 100%; aspect-ratio: 3/4; object-fit: cover;
+          filter: grayscale(100%); border-radius: 4px;
         }
-        .fp__about-divider {
-          display: flex; align-items: stretch; justify-content: center;
-        }
-        .fp__about-divider::after {
-          content: ''; display: block;
-          width: 1px; height: 100%;
-          background: rgba(255,255,255,0.2);
+        .fp__about-photos figcaption {
+          margin-top: 12px;
+          font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase;
+          color: rgba(255,255,255,0.55);
         }
         .fp__about-bio {
-          font-size: 18px; line-height: 1.75;
-          color: rgba(255,255,255,0.55);
+          font-size: 17px; line-height: 1.7;
+          color: rgba(255,255,255,0.66);
           margin: 0 0 16px;
-          font-weight: 300; letter-spacing: 0.02em;
+          font-weight: 400; letter-spacing: 0.01em;
+        }
+        .fp__about-bio:first-child {
+          font-size: 23px; line-height: 1.45; letter-spacing: 0;
+          color: rgba(255,255,255,0.94); margin-bottom: 26px;
+        }
+        @media (max-width: 1100px) {
+          .fp__about { grid-template-columns: minmax(0, 520px); row-gap: 36px; }
         }
         .fp__about-links {
           display: flex; gap: 24px; margin-top: 28px; flex-wrap: wrap;
@@ -586,7 +738,7 @@ export default function FullscreenPortfolio() {
         .fp__about-links a {
           font-size: 11px; font-weight: 600;
           letter-spacing: 0.18em; text-transform: uppercase;
-          color: rgba(255,255,255,0.4);
+          color: rgba(255,255,255,0.55);
           text-decoration: none; transition: color 0.2s;
         }
         .fp__about-links a:hover { color: #fff; }

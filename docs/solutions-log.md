@@ -90,3 +90,13 @@
 **Fixes**
 - `index.html`: removed the preload line
 - `vercel.json`: `Cache-Control: public, max-age=31536000, immutable` on `/assets/(.*)` only. Safe because Vite puts a content hash in every filename there, so a new build means new filenames. `index.html`, `/favicon.svg` and `/young-nights-bts/*` are deliberately NOT covered: their names never change, so caching them for a year would pin old versions
+
+---
+
+## 2026-11-29 — Cursor circle jumped toward the top-left on every click
+
+**Problem:** on mouse down the ring and dot leapt away from the pointer (toward the top-left corner, further the more right/down the pointer was) and snapped back on release. Smaller wobble when the ring grew over a clickable item.
+**Root cause:** position was set with `transform: translate(x, y)` while the click shrink used the separate `scale: 0.75` property. `scale` is applied outside `transform`, so it also shrank the position by 25% (measured: ring centre 893,714 jumped to 672,538). The wobble: `.hovering` snapped `margin: -8px` instantly while width/height eased over 0.2s.
+**Fix (`CustomCursor.jsx`):** position via the `translate` property instead of `transform` (`translate` sits outside `scale`, so the shrink happens around the circle's own centre); `margin` added to the ring's transition list.
+**Verified (measured):** ring and dot centres stay exactly on the pointer through mouse down, release, hover grow and shrink. Not pushed yet.
+**Don't retry:** combining `scale`/`rotate` properties with a `transform`-based position on the same element.
