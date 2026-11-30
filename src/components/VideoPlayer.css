@@ -32,11 +32,13 @@ body.cursor-idle .vl-player-wrap:-webkit-full-screen * { cursor: none !important
   left: 0;
   right: 0;
   opacity: 0;
+  pointer-events: none; /* hidden buttons can't catch taps */
   transition: opacity 250ms ease;
 }
 
 .vl-controls-visible {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .vl-controls-row {
@@ -115,6 +117,7 @@ body.cursor-idle .vl-player-wrap:-webkit-full-screen * { cursor: none !important
   overflow: visible;
   margin-right: 16px;
   border-radius: 4px;
+  touch-action: none; /* a finger drag scrubs instead of scrolling the page */
 }
 
 /* Larger click target than the visible bar */
@@ -223,4 +226,14 @@ body.cursor-idle .vl-player-wrap:-webkit-full-screen * { cursor: none !important
   font-family: 'Inter', sans-serif;
   color: rgba(255,255,255,0.85);
   letter-spacing: 0.04em;
+}
+
+/* Phones and tablets: finger-sized buttons, and room for the seek bar */
+@media (pointer: coarse) {
+  .vl-controls-row { padding: 4px 4px 4px; }
+  .vl-play-label { display: none; }
+  .vl-ctrl-btn { width: 44px; height: 44px; }
+  .vl-timecode { margin: 0 8px 0 0; font-size: 12px; }
+  .vl-progress { margin: 0 12px 0 4px; }
+  .vl-progress::before { top: -20px; bottom: -20px; }
 }

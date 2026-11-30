@@ -69,6 +69,9 @@ const FILTERS = [
   { id: 'commercial', label: 'Commercial'  },
 ];
 
+// Phones count as "mobile" in both portrait and landscape, so turning the phone never swaps the layout.
+const MOBILE_QUERY = '(max-width: 640px), (pointer: coarse) and (max-height: 500px)';
+
 const CAT_LABEL = { films: 'Short film', music: 'Music', fashion: 'Fashion', commercial: 'Commercial' };
 
 // Display only: the title text itself (and the page address built from it) stays untouched.
@@ -201,8 +204,9 @@ function Lightbox({ project, onClose }) {
           z-index: 10; cursor: none; transition: background 0.2s;
         }
         .fp-lb__close:hover { background: rgba(255,255,255,0.15); }
+        @media (pointer: coarse) { .fp-lb__close { width: 44px; height: 44px; top: 8px; right: 8px; } }
         @media (max-width: 640px) {
-          .fp-lb { align-items: flex-start; padding: 16px; }
+          .fp-lb { padding: 16px; }
           .fp-lb__inner { width: 100%; }
           .fp-lb__bts { padding-top: 36px; }
           .fp-lb__bts-grid { grid-template-columns: 1fr; gap: 10px; }
@@ -221,15 +225,16 @@ export default function FullscreenPortfolio() {
   const [galleryProject, setGalleryProject] = useState(null);
   const [activeView, setActiveView] = useState('projects');
   const [isMobile, setIsMobile] = useState(
-    () => typeof window !== 'undefined' && window.innerWidth <= 640
+    () => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches
   );
   const videoRefs = useRef([]);
   const hlsRefs = useRef([]);
 
   useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth <= 640);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const mq = window.matchMedia(MOBILE_QUERY);
+    const onChange = () => setIsMobile(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
   }, []);
 
   const openProject = (p) => {
@@ -337,8 +342,21 @@ export default function FullscreenPortfolio() {
     }
   };
 
+  // The open video lives outside both layouts, so a layout swap never restarts it.
+  const withOverlays = (page) => (
+    <>
+      {page}
+      {lightboxProject && (
+        <Lightbox project={lightboxProject} onClose={closeProject} />
+      )}
+      {galleryProject && (
+        <PhotoGallery title={galleryProject.title} photos={galleryProject.photos} onClose={closeProject} />
+      )}
+    </>
+  );
+
   if (isMobile) {
-    return (
+    return withOverlays(
       <section className="fpm">
         <div className="fpm__header">
           <div className="fpm__brand">FERAL</div>
@@ -363,12 +381,6 @@ export default function FullscreenPortfolio() {
             </div>
           ))}
         </div>
-        {lightboxProject && (
-          <Lightbox project={lightboxProject} onClose={closeProject} />
-        )}
-        {galleryProject && (
-          <PhotoGallery title={galleryProject.title} photos={galleryProject.photos} onClose={closeProject} />
-        )}
         <style>{`
           .fpm { background: #000; padding: 24px 14px 40px; }
           .fpm__header {
@@ -409,7 +421,7 @@ export default function FullscreenPortfolio() {
     );
   }
 
-  return (
+  return withOverlays(
     <section className="fp">
       <div className="fp__bg">
         {PROJECTS.map((p, i) => (
@@ -468,7 +480,7 @@ export default function FullscreenPortfolio() {
             <div className="fp__item-inner">
               <button
                 aria-label={p.title}
-                onMouseEnter={() => isVisible(p) && setActiveIndex(i)}
+                onPointerEnter={(e) => e.pointerType === 'mouse' && isVisible(p) && setActiveIndex(i)}
                 onClick={() => openProject(p)}
               >
                 <span className="fp__num">{order[i] ? pad2(order[i]) : ''}</span>
@@ -510,13 +522,6 @@ export default function FullscreenPortfolio() {
           <span className="fp__slate-hint">Click to play</span>
         </div>
       </div>
-
-      {lightboxProject && (
-        <Lightbox project={lightboxProject} onClose={closeProject} />
-      )}
-      {galleryProject && (
-        <PhotoGallery title={galleryProject.title} photos={galleryProject.photos} onClose={closeProject} />
-      )}
 
       <style>{`
         .fp {

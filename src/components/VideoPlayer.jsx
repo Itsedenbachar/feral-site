@@ -2,12 +2,19 @@ import { useState, useEffect, useRef } from 'react';
 import Hls from 'hls.js';
 import './VideoPlayer.css';
 
+// iPhone Safari can't put a page element fullscreen, only the bare video, and that works
+// best with Safari's own streaming. Detected once: true on iPhone, false on desktop/Android/iPad.
+const NO_ELEMENT_FULLSCREEN = typeof document !== 'undefined' &&
+  !document.documentElement.requestFullscreen && !document.documentElement.webkitRequestFullscreen;
+
 // Generic HLS player. Pass a full .m3u8 URL in `src` and a poster URL.
 // Works with Mux, Bunny.net, or any other HLS source.
 export default function VideoPlayer({ src, poster }) {
   const videoRef = useRef(null);
   const hlsRef = useRef(null);
   const hideTimer = useRef(null);
+  const lastPointer = useRef('mouse');
+  const seeking = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [buffered, setBuffered] = useState(0);
@@ -27,7 +34,9 @@ export default function VideoPlayer({ src, poster }) {
     const v = videoRef.current;
     if (!v || !src) return;
 
-    if (Hls.isSupported()) {
+    if (NO_ELEMENT_FULLSCREEN && v.canPlayType('application/vnd.apple.mpegurl')) {
+      v.src = src;
+    } else if (Hls.isSupported()) {
       if (hlsRef.current) hlsRef.current.destroy();
       const hls = new Hls();
       hlsRef.current = hls;
@@ -75,12 +84,29 @@ export default function VideoPlayer({ src, poster }) {
     }
   };
 
-  const handleSeek = (e) => {
+  // Seek by tapping or dragging along the bar (mouse or finger).
+  const seekFromPointer = (e) => {
     const v = videoRef.current;
     if (!v || !v.duration) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    v.currentTime = ((e.clientX - rect.left) / rect.width) * v.duration;
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    v.currentTime = ratio * v.duration;
+    setProgress(ratio * 100);
   };
+
+  const handleSeekDown = (e) => {
+    seeking.current = true;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    seekFromPointer(e);
+    revealControls();
+  };
+
+  const handleSeekMove = (e) => {
+    if (seeking.current) { seekFromPointer(e); revealControls(); }
+    if (e.pointerType === 'mouse') handleProgressMouseMove(e);
+  };
+
+  const handleSeekUp = () => { seeking.current = false; };
 
   const handleProgressMouseMove = (e) => {
     const v = videoRef.current;
@@ -102,11 +128,32 @@ export default function VideoPlayer({ src, poster }) {
   };
 
   const toggleFullscreen = () => {
-    const el = videoRef.current?.closest('.vl-player-wrap');
+    const v = videoRef.current;
+    const el = v?.closest('.vl-player-wrap');
     if (!el) return;
-    if (document.fullscreenElement) document.exitFullscreen();
-    else if (el.requestFullscreen) el.requestFullscreen();
-    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    if (document.fullscreenElement) { document.exitFullscreen(); return; }
+    if (document.webkitFullscreenElement) { document.webkitExitFullscreen(); return; }
+    if (el.requestFullscreen) {
+      el.requestFullscreen().then(() => {
+        // Phones: turn a wide video sideways to fill the screen (Android; ignored where unsupported)
+        if (lastPointer.current !== 'mouse' && v.videoWidth > v.videoHeight) {
+          screen.orientation?.lock?.('landscape').catch(() => {});
+        }
+      }).catch(() => v.webkitEnterFullscreen?.());
+    } else if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
+    } else if (v.webkitEnterFullscreen) {
+      // iPhone: only the video itself can go fullscreen (uses the phone's own player)
+      v.webkitEnterFullscreen();
+    }
+  };
+
+  // Mouse: click plays/pauses. Finger: if the controls are hidden while playing,
+  // the first tap only brings them back, so a tap never pauses by surprise.
+  const handleWrapClick = () => {
+    if (lastPointer.current !== 'mouse' && playing && !showControls) { revealControls(); return; }
+    togglePlay();
+    if (lastPointer.current !== 'mouse') revealControls();
   };
 
   // Show the controls and cursor, then hide both after 2.5s of stillness while playing.
@@ -146,10 +193,11 @@ export default function VideoPlayer({ src, poster }) {
   return (
     <div
       className="vl-player-wrap"
-      onMouseMove={revealControls}
-      onMouseEnter={revealControls}
-      onMouseLeave={handleMouseLeave}
-      onClick={togglePlay}
+      onPointerDownCapture={(e) => { lastPointer.current = e.pointerType; }}
+      onPointerMove={(e) => { if (e.pointerType === 'mouse') revealControls(); }}
+      onPointerEnter={(e) => { if (e.pointerType === 'mouse') revealControls(); }}
+      onPointerLeave={(e) => { if (e.pointerType === 'mouse') handleMouseLeave(); }}
+      onClick={handleWrapClick}
     >
       <video
         ref={videoRef}
@@ -188,9 +236,11 @@ export default function VideoPlayer({ src, poster }) {
 
           <div
             className="vl-progress"
-            onClick={handleSeek}
-            onMouseMove={handleProgressMouseMove}
-            onMouseLeave={handleProgressMouseLeave}
+            onPointerDown={handleSeekDown}
+            onPointerMove={handleSeekMove}
+            onPointerUp={handleSeekUp}
+            onPointerCancel={handleSeekUp}
+            onPointerLeave={(e) => { if (e.pointerType === 'mouse') handleProgressMouseLeave(); }}
           >
             <div className="vl-progress-track" />
             <div className="vl-progress-buffered" style={{ width: `${buffered}%` }} />
@@ -206,7 +256,7 @@ export default function VideoPlayer({ src, poster }) {
             )}
           </div>
 
-          {muxId && (
+          {muxId && levels.length > 1 && (
             <div className="vl-quality-wrap" onClick={e => e.stopPropagation()}>
               {showQuality && (
                 <div className="vl-quality-menu">

@@ -100,3 +100,34 @@
 **Fix (`CustomCursor.jsx`):** position via the `translate` property instead of `transform` (`translate` sits outside `scale`, so the shrink happens around the circle's own centre); `margin` added to the ring's transition list.
 **Verified (measured):** ring and dot centres stay exactly on the pointer through mouse down, release, hover grow and shrink. Not pushed yet.
 **Don't retry:** combining `scale`/`rotate` properties with a `transform`-based position on the same element.
+
+---
+
+## 2026-11-30 — Mobile: fullscreen did nothing on iPhone, taps felt jammed, video opened at the top
+
+**Problems (reproduced in a phone-sized preview and the iPhone 17 Pro simulator)**
+1. Fullscreen button did nothing on iPhone
+2. Turning the phone sideways restarted the open video at 0:00 (and started loading all 24 background videos)
+3. Player bar on a phone: seek bar 22px wide, buttons 24px, so taps missed or hit the wrong thing
+4. Invisible (faded) control buttons still caught taps; a tap on a playing video paused it instead of showing the controls
+5. Tablets/landscape phones: hover-only effects on the project list and seek bar could swallow the first tap
+6. On phones the video opened pinned to the top of the screen
+
+**Root causes**
+1. `VideoPlayer.jsx` only tried putting the page element fullscreen. iPhone Safari has no such option; only the bare video can go fullscreen (`webkitEnterFullscreen`)
+2. Phone vs desktop layout was decided by width alone (640px). Sideways, a phone is wider, so the whole layout swapped and the lightbox (rendered inside each layout) was rebuilt
+3. Desktop control sizes with no touch version
+4. Hidden controls used `opacity: 0` only; reveal was driven by mouse-move events that touch doesn't give reliably
+5. `onMouseEnter` / `onMouseMove` fire on touch too and change what's on screen, which Safari treats as "show hover, skip the click"
+6. Phone-only rule `.fp-lb { align-items: flex-start }`
+
+**Fixes**
+- `VideoPlayer.jsx`: fullscreen falls back to `video.webkitEnterFullscreen()`; on iPhone (no element fullscreen) uses Safari's own HLS so its native player works; Android locks to landscape for wide videos after entering fullscreen; mouse-only hover/reveal via pointer events; touch tap on a playing video with hidden controls only reveals them; seek bar supports drag (pointer capture, `touch-action: none`); quality gear only shown when there is more than one quality
+- `VideoPlayer.css`: hidden controls get `pointer-events: none`; `@media (pointer: coarse)` gives 44px buttons, hides the Play/Pause word, bigger seek hit area
+- `FullscreenPortfolio.jsx`: mobile = `(max-width: 640px), (pointer: coarse) and (max-height: 500px)` via matchMedia; lightbox/gallery rendered once outside both layouts (`withOverlays`) so a layout swap never rebuilds the video; list hover uses `onPointerEnter` mouse-only; 44px close button on touch; phone lightbox centered (Young Nights with BTS still top-aligned and scrollable via its own `margin: auto`)
+- `CustomCursor.jsx`: cursor dot/ring also hidden on `(hover: none)` screens wider than 768px
+
+**Verified (iPhone simulator, real taps):** project opens on first tap; fullscreen opens iOS player and plays; rotate in fullscreen keeps playing; exit keeps the same video at its time; tap on playing video only reveals controls; dragging the seek bar jumps position; rotate back keeps playing; video centered. Desktop (Chromium) unchanged: hover, click, labels, 24px buttons, gear.
+**Not verified:** Android fullscreen + landscape lock (no Android device here).
+**Note:** iOS pauses the video when you close its own fullscreen player. That's Apple's behavior.
+**Don't retry:** deciding phone vs desktop by width only; rendering overlays inside a layout branch that can swap.

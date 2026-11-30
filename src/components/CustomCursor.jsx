@@ -112,7 +112,7 @@ export default function CustomCursor() {
           opacity: 0 !important;
           transition: opacity 250ms ease, width 0.2s ease, height 0.2s ease, margin 0.2s ease;
         }
-        @media (max-width: 768px) {
+        @media (max-width: 768px), (hover: none) {
           .cursor-dot, .cursor-ring { display: none; }
         }
       `}</style>
