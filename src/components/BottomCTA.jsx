@@ -95,7 +95,7 @@ function ContactModal({ onClose }) {
           width: 32px; height: 32px;
           border-radius: 50%;
           font-size: 12px;
-          cursor: none;
+          cursor: pointer;
           transition: background 0.2s;
         }
         .contact-modal__close:hover { background: rgba(255,255,255,0.12); }
@@ -300,7 +300,7 @@ export default function BottomCTA() {
           color: white;
           background: none;
           border: none;
-          cursor: none;
+          cursor: pointer;
           letter-spacing: -0.03em;
           font-family: 'Inter', sans-serif;
           position: relative;
@@ -377,7 +377,7 @@ export default function BottomCTA() {
           display: flex;
           align-items: center;
           justify-content: center;
-          cursor: none;
+          cursor: pointer;
           transition: background 0.2s;
         }
         .carousel__btn:hover { background: rgba(255,255,255,0.1); }
@@ -387,7 +387,7 @@ export default function BottomCTA() {
           border-radius: 50%;
           background: rgba(255,255,255,0.2);
           border: none;
-          cursor: none;
+          cursor: pointer;
           transition: background 0.2s, width 0.3s;
           padding: 0;
         }

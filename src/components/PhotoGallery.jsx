@@ -97,7 +97,7 @@ export default function PhotoGallery({ title, photos, onClose }) {
         .pg-close {
           background: none; border: none;
           color: rgba(255,255,255,0.4); font-size: 18px;
-          cursor: none; transition: color 0.2s;
+          cursor: pointer; transition: color 0.2s;
           padding: 0;
         }
         .pg-close:hover { color: #fff; }
@@ -111,7 +111,7 @@ export default function PhotoGallery({ title, photos, onClose }) {
           overflow: hidden;
           border-radius: 4px;
           background: #111;
-          cursor: none;
+          cursor: pointer;
         }
         .pg-item img {
           width: 100%; height: 100%;
@@ -150,7 +150,7 @@ export default function PhotoGallery({ title, photos, onClose }) {
           color: rgba(255,255,255,0.5);
           width: 40px; height: 40px;
           display: flex; align-items: center; justify-content: center;
-          cursor: none; transition: color 0.2s;
+          cursor: pointer; transition: color 0.2s;
           padding: 0;
         }
         .pg-viewer__arrow:hover { color: #fff; }

@@ -12,8 +12,11 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  cursor: none !important;
 }
+
+/* Hide the pointer while it rests on a playing video (set by the video player) */
+body.cursor-idle,
+body.cursor-idle * { cursor: none !important; }
 
 html, body {
   overscroll-behavior: none;
@@ -24,7 +27,6 @@ body {
   color: var(--white);
   font-family: 'Inter', sans-serif;
   overflow-x: hidden;
-  cursor: none;
 }
 
 body.modal-open {
@@ -33,13 +35,8 @@ body.modal-open {
 
 a { color: inherit; text-decoration: none; }
 
-button { cursor: none; }
+button { cursor: pointer; }
 
 ::-webkit-scrollbar { width: 4px; }
 ::-webkit-scrollbar-track { background: var(--black); }
 ::-webkit-scrollbar-thumb { background: var(--dark-grey); border-radius: 2px; }
-
-/* The custom cursor is hidden at this width, so give back the normal pointer everywhere */
-@media (max-width: 768px) {
-  * { cursor: auto !important; }
-}

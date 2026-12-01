@@ -135,7 +135,7 @@ function Lightbox({ url, title, thumbnailUrl, onClose }) {
           justify-content: center;
           font-size: 14px;
           z-index: 10;
-          cursor: none;
+          cursor: pointer;
           transition: background 0.2s;
         }
         .lightbox__close:hover { background: rgba(255,255,255,0.15); }
@@ -277,7 +277,7 @@ export default function VideoCard({ title, videoUrl, thumbnailUrl, comingSoon, p
           border-radius: 7px;
           overflow: hidden;
           aspect-ratio: 16/10;
-          cursor: none;
+          cursor: pointer;
           background: #111;
           animation: cardReveal 0.6s ease both;
         }

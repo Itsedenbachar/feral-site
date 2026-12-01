@@ -177,7 +177,7 @@ export default function VideoPlayer({ src, poster }) {
     if (playing) setShowControls(false);
   };
 
-  // Tells the custom cursor (and the normal arrow in fullscreen) to hide while watching.
+  // Tells the page to hide the mouse pointer while watching.
   useEffect(() => {
     document.body.classList.toggle('cursor-idle', idle && playing);
     return () => document.body.classList.remove('cursor-idle');

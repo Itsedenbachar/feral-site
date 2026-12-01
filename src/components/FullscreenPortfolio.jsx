@@ -201,7 +201,7 @@ function Lightbox({ project, onClose }) {
           background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.15);
           color: white; width: 36px; height: 36px; border-radius: 50%;
           font-size: 14px; display: flex; align-items: center; justify-content: center;
-          z-index: 10; cursor: none; transition: background 0.2s;
+          z-index: 10; cursor: pointer; transition: background 0.2s;
         }
         .fp-lb__close:hover { background: rgba(255,255,255,0.15); }
         @media (pointer: coarse) { .fp-lb__close { width: 44px; height: 44px; top: 8px; right: 8px; } }
@@ -401,7 +401,7 @@ export default function FullscreenPortfolio() {
             grid-template-columns: 1fr 1fr;
             gap: 14px 10px;
           }
-          .fpm__card { cursor: none; }
+          .fpm__card { cursor: pointer; }
           .fpm__thumb {
             width: 100%; aspect-ratio: 16/10;
             overflow: hidden; border-radius: 4px; background: #111;
@@ -609,7 +609,7 @@ export default function FullscreenPortfolio() {
           text-transform: uppercase; text-align: left;
           color: rgba(255,255,255,0.42);
           text-shadow: 0 1px 22px rgba(0,0,0,0.35);
-          cursor: none; user-select: none; -webkit-user-select: none;
+          cursor: pointer; user-select: none; -webkit-user-select: none;
           transition: color 0.35s cubic-bezier(0.16,1,0.3,1), opacity 0.35s ease;
           line-height: 1.1;
           opacity: 1;
@@ -693,7 +693,7 @@ export default function FullscreenPortfolio() {
           letter-spacing: 0.18em; text-transform: uppercase;
           color: rgba(255,255,255,0.5);
           text-shadow: 0 1px 14px rgba(0,0,0,0.45);
-          cursor: none; user-select: none; -webkit-user-select: none;
+          cursor: pointer; user-select: none; -webkit-user-select: none;
           padding: 0; position: relative;
           transition: color 0.2s ease;
         }
