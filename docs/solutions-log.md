@@ -89,7 +89,7 @@
 
 **Fixes**
 - `index.html`: removed the preload line
-- `vercel.json`: `Cache-Control: public, max-age=31536000, immutable` on `/assets/(.*)` only. Safe because Vite puts a content hash in every filename there, so a new build means new filenames. `index.html`, `/favicon.svg` and `/young-nights-bts/*` are deliberately NOT covered: their names never change, so caching them for a year would pin old versions
+- `vercel.json`: `Cache-Control: public, max-age=31536000, immutable` on `/assets/(.*)` only. Safe because Vite puts a content hash in every filename there, so a new build means new filenames. `index.html`, `/favicon.png` and `/young-nights-bts/*` are deliberately NOT covered: their names never change, so caching them for a year would pin old versions
 
 ---
 
